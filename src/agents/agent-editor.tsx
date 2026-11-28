@@ -1,18 +1,26 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState } from "react";
-import { ApiError, apiDelete, apiPatch } from "@/api/client";
+import { useEffect, useState } from "react";
+import { ApiError, apiDelete, apiGet, apiPatch } from "@/api/client";
 import type { Agent } from "@/chat/types";
 
 /** Detail screen of a specialised agent: edit name, objective and allowed tools, or delete it (with confirmation). */
-export function AgentEditor({ workspaceId, agent, allTools, documents = [] }: { workspaceId: string; agent: Agent; allTools: string[]; documents?: { id: string; name: string }[] }) {
+export function AgentEditor({ workspaceId, agent, allTools }: { workspaceId: string; agent: Agent; allTools: string[] }) {
   const router = useRouter();
   const [name, setName] = useState(agent.name);
   const [objective, setObjective] = useState(agent.objective);
   const [tools, setTools] = useState(new Set(agent.tools));
   // No `documents` key means the AI reads every document, so every box starts checked.
-  const [docs, setDocs] = useState(new Set(agent.documents ?? documents.map((d) => d.id)));
+  const [documents, setDocuments] = useState<{ id: string; name: string }[]>([]);
+  const [docs, setDocs] = useState<Set<string> | null>(agent.documents ? new Set(agent.documents) : null); // null = all
+  useEffect(() => {
+    // Read through the API (the Next.js side does not query the database, #314).
+    apiGet(`/v1/workspaces/${workspaceId}/documents` as "/v1/workspaces/{workspace_id}/documents")
+      .then((list) => setDocuments((list as { id: string; name: string }[]).map((d) => ({ id: d.id, name: d.name }))))
+      .catch(() => {});
+  }, [workspaceId]);
+  const checked = (id: string) => docs === null || docs.has(id);
   const [status, setStatus] = useState<{ ok: boolean; text: string } | null>(null);
   const [confirming, setConfirming] = useState(false);
   const url = `/v1/workspaces/${workspaceId}/agents/${agent.id}`;
@@ -21,7 +29,7 @@ export function AgentEditor({ workspaceId, agent, allTools, documents = [] }: { 
   async function save(e: React.FormEvent) {
     e.preventDefault();
     try {
-      await apiPatch(url, { name, objective, tools: allTools.filter((t) => tools.has(t)), ...(documents.length || agent.documents ? { documents: documents.filter((d) => docs.has(d.id)).map((d) => d.id) } : {}) });
+      await apiPatch(url, { name, objective, tools: allTools.filter((t) => tools.has(t)), ...(documents.length || agent.documents ? { documents: documents.filter((d) => checked(d.id)).map((d) => d.id) } : {}) });
       setStatus({ ok: true, text: "Alterações salvas." });
       router.refresh();
     } catch (err) {
@@ -44,12 +52,12 @@ export function AgentEditor({ workspaceId, agent, allTools, documents = [] }: { 
     });
 
   const toggleDoc = (id: string) =>
-    setDocs((cur) => {
-      const next = new Set(cur);
+    setDocs(() => {
+      const next = new Set(documents.filter((d) => checked(d.id)).map((d) => d.id));
       if (!next.delete(id)) next.add(id);
       return next;
     });
-  const usable = documents.filter((d) => docs.has(d.id)).length;
+  const usable = documents.filter((d) => checked(d.id)).length;
 
   return (
     <div className="flex flex-col gap-6">
@@ -87,7 +95,7 @@ export function AgentEditor({ workspaceId, agent, allTools, documents = [] }: { 
             </div>
             {documents.map((d) => (
               <label key={d.id} className="flex items-center gap-2">
-                <input type="checkbox" checked={docs.has(d.id)} onChange={() => toggleDoc(d.id)} />
+                <input type="checkbox" checked={checked(d.id)} onChange={() => toggleDoc(d.id)} />
                 {d.name}
               </label>
             ))}
