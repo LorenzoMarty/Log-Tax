@@ -1,7 +1,7 @@
 "use client";
 
-import { useState } from "react";
-import { ApiError, apiDelete, apiPatch } from "@/api/client";
+import { useEffect, useState } from "react";
+import { ApiError, apiDelete, apiGet, apiPatch } from "@/api/client";
 
 export type MemoryItem = { id: string; text: string; scope: string };
 
@@ -11,8 +11,24 @@ const MAX = 300;
  * What the assistant remembers about the user in one workspace (#113): read it, correct the wording or forget an item.
  * Forgetting asks for confirmation first; every change goes through the owner-only API.
  */
-export function MemoryManager({ workspaceId, initial }: { workspaceId: string; initial: MemoryItem[] }) {
-  const [items, setItems] = useState(initial);
+export function MemoryManager({ workspaceId, initial, agentNames = {} }: { workspaceId: string; initial?: MemoryItem[]; agentNames?: Record<string, string> }) {
+  // Without `initial` the list is read through the API (the Next.js side does not query the database, #314).
+  const [items, setItems] = useState<MemoryItem[]>(initial ?? []);
+  const [loaded, setLoaded] = useState(initial !== undefined);
+  useEffect(() => {
+    if (initial !== undefined) return;
+    apiGet(`/v1/workspaces/${workspaceId}/memories` as "/v1/workspaces/{workspace_id}/memories")
+      .then((res) => {
+        const rows = (res as unknown as { memories: { id: string; text: string; agent_id: string | null }[] }).memories;
+        setItems(rows.map((m) => ({ id: m.id, text: m.text, scope: m.agent_id ? `Só na IA ${agentNames[m.agent_id] ?? "removida"}` : "Em todo o espaço" })));
+        setLoaded(true);
+      })
+      .catch((e) => {
+        setStatus({ ok: false, text: e instanceof ApiError ? e.message : "Não foi possível carregar a lista." });
+        setLoaded(true);
+      });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [workspaceId]);
   const [editing, setEditing] = useState<{ id: string; text: string } | null>(null);
   const [confirming, setConfirming] = useState<string | null>(null);
   const [status, setStatus] = useState<{ ok: boolean; text: string } | null>(null);
@@ -50,7 +66,11 @@ export function MemoryManager({ workspaceId, initial }: { workspaceId: string; i
           {status.text}
         </p>
       )}
-      {items.length === 0 ? (
+      {!loaded ? (
+        <p role="status" className="text-sm text-ink-muted">
+          Carregando…
+        </p>
+      ) : items.length === 0 ? (
         <p data-testid="memories-empty" className="rounded-xl border border-line px-4 py-6 text-sm text-ink-muted">
           A IA ainda não guardou nada sobre você neste espaço. Peça no chat, por exemplo: &quot;lembre que prefiro respostas curtas&quot;.
         </p>

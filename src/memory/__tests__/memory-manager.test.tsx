@@ -75,3 +75,20 @@ describe("MemoryManager", () => {
     expect(screen.getByText("Prefiro respostas curtas")).toBeInTheDocument();
   });
 });
+
+describe("MemoryManager reading through the API", () => {
+  it("loads the list from GET /memories and names the AI of each scope", async () => {
+    mockFetch({ ok: true, body: { memories: [{ id: "m1", text: "Prefiro curto", agent_id: null }, { id: "m2", text: "Carlos", agent_id: "a1" }, { id: "m3", text: "x", agent_id: "gone" }] } });
+    render(<MemoryManager workspaceId="ws1" agentNames={{ a1: "IA Empresa" }} />);
+    expect(await screen.findByText("Prefiro curto")).toBeInTheDocument();
+    expect(screen.getByText("Em todo o espaço")).toBeInTheDocument();
+    expect(screen.getByText("Só na IA IA Empresa")).toBeInTheDocument();
+    expect(screen.getByText("Só na IA removida")).toBeInTheDocument();
+  });
+
+  it("shows the API error instead of an empty list", async () => {
+    mockFetch({ ok: false, status: 403, body: { error: { code: "forbidden", message: "Só quem é dono vê." } } });
+    render(<MemoryManager workspaceId="ws1" />);
+    expect(await screen.findByText("Só quem é dono vê.")).toBeInTheDocument();
+  });
+});
