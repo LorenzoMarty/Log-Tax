@@ -15,6 +15,9 @@
     "db:start": "supabase start -x imgproxy,edge-runtime,vector,logflare,studio",
     "db:reset": "supabase db reset",
     "test:live": "vitest run --config vitest.live.config.mts",
+    "api:up": "docker compose -f api/docker-compose.yml up -d --build",
+    "api:down": "docker compose -f api/docker-compose.yml down",
+    "api:logs": "docker compose -f api/docker-compose.yml logs -f api",
     "api:types": "openapi-typescript api/openapi.json -o src/api/schema.d.ts"
   },
   "dependencies": {

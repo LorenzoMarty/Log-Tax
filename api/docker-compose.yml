@@ -2,9 +2,21 @@
 services:
   api:
     build: .
+    # Secrets (OPENAI_API_KEY, LOGTAX_SUPABASE_JWT_SECRET, ...) go in api/.env (git-ignored), never here (#291).
+    env_file:
+      - path: .env
+        required: false
+    restart: unless-stopped
     ports:
       - "8100:8000"
     environment:
       LOGTAX_ENVIRONMENT: development
       LOGTAX_CORS_ORIGINS: '["http://localhost:3000","http://localhost:3457"]'
       LOGTAX_SUPABASE_URL: http://host.docker.internal:55321
+    extra_hosts:
+      - "host.docker.internal:host-gateway"  # Linux: reach the Supabase CLI stack on the host
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
