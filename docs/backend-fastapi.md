@@ -59,6 +59,8 @@ Segredos **nunca** no repositório; `.env.example` lista os nomes. FastAPI lê `
 
 ## 4. Runbook de deploy e rollback `[após #291]`
 
+> **Decisão #291 (2026-11-28, dono):** por ora tudo roda **local, em Docker**, nada online. Ver [hospedagem-local.md](hospedagem-local.md). O que segue vale quando houver hospedagem remota.
+
 Onde rodar (função Python na mesma plataforma ou contêiner), região, tempo máximo de requisição (o chat pode levar dezenas de
 segundos; o upload aceita até 10 MB, o corpo máximo é 11 MB só em `POST /v1/documents` e 1 MB nas demais) e custo são decisões do
 dono (#291). Receita independente da plataforma:
@@ -96,7 +98,7 @@ revertida por promoção do deploy anterior; migrações de banco continuam adit
 
 ### Pendências conhecidas (decisão humana)
 
-1. **Hospedagem, região, custo e plataforma** (#291), e o ambiente de preview onde o runbook acima seja ensaiado.
+1. ~~Hospedagem~~ decidida: **local em Docker** (#291, [hospedagem-local.md](hospedagem-local.md)). Fica pendente só a hospedagem remota, quando o dono quiser, e o ambiente de preview onde o runbook acima seja ensaiado.
 2. **Tabelas do IRPF de 2026** (#98/#93): com o motor real o espaço pessoal recusa calcular (o motor TS do chat dava um valor
    ilustrativo). A flag do chat não deve ir a produção antes de conferir essas tabelas.
 3. **Corte do front** (#314): trocar as server actions e as leituras do Next por chamadas à API, remover `src/engine`,

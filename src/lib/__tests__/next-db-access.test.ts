@@ -56,7 +56,6 @@ const FILES_WITH_DB_ACCESS: string[] = [
   "src/app/api/cron/run/route.ts",
   "src/app/api/documents/[id]/route.ts",
   "src/app/api/documents/route.ts",
-  "src/app/workspace/[id]/memoria/page.tsx",
   "src/app/workspace/[id]/page.tsx",
   "src/app/workspace/[id]/relatorio/page.tsx",
   "src/app/workspace/actions.ts",

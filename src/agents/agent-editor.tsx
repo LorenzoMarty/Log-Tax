@@ -1,8 +1,8 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState } from "react";
-import { ApiError, apiDelete, apiPatch } from "@/api/client";
+import { useEffect, useState } from "react";
+import { ApiError, apiDelete, apiGet, apiPatch } from "@/api/client";
 import type { Agent } from "@/chat/types";
 
 /** Detail screen of a specialised agent: edit name, objective and allowed tools, or delete it (with confirmation). */
@@ -11,6 +11,16 @@ export function AgentEditor({ workspaceId, agent, allTools }: { workspaceId: str
   const [name, setName] = useState(agent.name);
   const [objective, setObjective] = useState(agent.objective);
   const [tools, setTools] = useState(new Set(agent.tools));
+  // No `documents` key means the AI reads every document, so every box starts checked.
+  const [documents, setDocuments] = useState<{ id: string; name: string }[]>([]);
+  const [docs, setDocs] = useState<Set<string> | null>(agent.documents ? new Set(agent.documents) : null); // null = all
+  useEffect(() => {
+    // Read through the API (the Next.js side does not query the database, #314).
+    apiGet(`/v1/workspaces/${workspaceId}/documents` as "/v1/workspaces/{workspace_id}/documents")
+      .then((list) => setDocuments((list as { id: string; name: string }[]).map((d) => ({ id: d.id, name: d.name }))))
+      .catch(() => {});
+  }, [workspaceId]);
+  const checked = (id: string) => docs === null || docs.has(id);
   const [status, setStatus] = useState<{ ok: boolean; text: string } | null>(null);
   const [confirming, setConfirming] = useState(false);
   const url = `/v1/workspaces/${workspaceId}/agents/${agent.id}`;
@@ -19,7 +29,7 @@ export function AgentEditor({ workspaceId, agent, allTools }: { workspaceId: str
   async function save(e: React.FormEvent) {
     e.preventDefault();
     try {
-      await apiPatch(url, { name, objective, tools: allTools.filter((t) => tools.has(t)) });
+      await apiPatch(url, { name, objective, tools: allTools.filter((t) => tools.has(t)), ...(documents.length || agent.documents ? { documents: documents.filter((d) => checked(d.id)).map((d) => d.id) } : {}) });
       setStatus({ ok: true, text: "Alterações salvas." });
       router.refresh();
     } catch (err) {
@@ -41,6 +51,14 @@ export function AgentEditor({ workspaceId, agent, allTools }: { workspaceId: str
       return next;
     });
 
+  const toggleDoc = (id: string) =>
+    setDocs(() => {
+      const next = new Set(documents.filter((d) => checked(d.id)).map((d) => d.id));
+      if (!next.delete(id)) next.add(id);
+      return next;
+    });
+  const usable = documents.filter((d) => checked(d.id)).length;
+
   return (
     <div className="flex flex-col gap-6">
       <form onSubmit={save} className="flex flex-col gap-4">
@@ -61,6 +79,28 @@ export function AgentEditor({ workspaceId, agent, allTools }: { workspaceId: str
             </label>
           ))}
         </fieldset>
+        {documents.length > 0 && (
+          <fieldset className="flex flex-col gap-2 text-sm">
+            <legend className="mb-1">Documentos que esta IA pode usar</legend>
+            <p role="status" className="text-ink-muted">
+              {usable === 0 ? "Nenhum documento" : `${usable} de ${documents.length} documentos`}
+            </p>
+            <div className="flex gap-2">
+              <button type="button" className="lg-btn lg-btn-ghost lg-btn-sm" onClick={() => setDocs(new Set(documents.map((d) => d.id)))}>
+                Todos
+              </button>
+              <button type="button" className="lg-btn lg-btn-ghost lg-btn-sm" onClick={() => setDocs(new Set())}>
+                Nenhum
+              </button>
+            </div>
+            {documents.map((d) => (
+              <label key={d.id} className="flex items-center gap-2">
+                <input type="checkbox" checked={checked(d.id)} onChange={() => toggleDoc(d.id)} />
+                {d.name}
+              </label>
+            ))}
+          </fieldset>
+        )}
         <button type="submit" className="lg-btn self-start">
           Salvar alterações
         </button>
